@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 // TODO: adicionar os imports abaixo quando for implementar as permissões
-// import 'package:geolocator/geolocator.dart';
-// import 'package:permission_handler/permission_handler.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 // =============================================================================
 // AULA ENTRADA E PERMISSÕES — VIEW MODEL (MVVM) — VERSÃO EXERCÍCIO
@@ -45,10 +45,31 @@ class AulaEntradaPermissoesViewModel extends ChangeNotifier {
     // 3. Se ainda não estiver concedido, chamar Permission.camera.request().
     // 4. Atualizar _cameraStatus com base no resultado (Concedido/Negado/etc.).
     // 5. Marcar _cameraLoading como false e chamar notifyListeners().
-    //
-    // Por enquanto deixamos um texto fixo pra tela não quebrar.
+
+    _cameraLoading = true;
+    notifyListeners();
+
+    try {
+      var status = await Permission.camera.status;
+
+      if (!status.isGranted) {
+        status = await Permission.camera.request();
+      }
+
+      if (status.isGranted) {
+        _cameraStatus = 'Permissão de câmera concedida';
+      } else if (status.isDenied) {
+        _cameraStatus = 'Permissão de câmera negada';
+      } else if (status.isPermanentlyDenied) {
+        _cameraStatus = 'Permissão negada permanentemente';
+      } else {
+        _cameraStatus = 'Status da câmera: $status';
+      }
+    } catch (e) {
+      _cameraStatus = 'Erro ao solicitar câmera: $e';
+    }
+
     _cameraLoading = false;
-    _cameraStatus = 'TODO: implementar requestCamera()';
     notifyListeners();
   }
 
@@ -64,10 +85,53 @@ class AulaEntradaPermissoesViewModel extends ChangeNotifier {
     //    string com latitude/longitude (use toStringAsFixed(4)).
     // 5. Atualizar _locationStatus com a mensagem adequada (ou erro).
     // 6. Marcar _locationLoading como false e chamar notifyListeners().
-    //
-    // Aqui também deixamos um texto fixo só pra app continuar rodando.
+
+    _locationLoading = true;
+    notifyListeners();
+
+    try {
+      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+
+      if (!serviceEnabled) {
+        _locationStatus = 'Serviço de localização desativado';
+        _locationLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      LocationPermission permission = await Geolocator.checkPermission();
+
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied) {
+        _locationStatus = 'Permissão de localização negada';
+        _locationLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        _locationStatus = 'Permissão de localização negada permanentemente';
+        _locationLoading = false;
+        notifyListeners();
+        return;
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      final lat = position.latitude.toStringAsFixed(4);
+      final lon = position.longitude.toStringAsFixed(4);
+
+      _locationStatus = 'Lat: $lat  Lon: $lon';
+    } catch (e) {
+      _locationStatus = 'Erro ao obter localização: $e';
+    }
+
     _locationLoading = false;
-    _locationStatus = 'TODO: implementar requestLocation()';
     notifyListeners();
   }
 
